@@ -84,6 +84,14 @@ def parse_pct(s):
     return s.strip()
 
 
+# Hazeltree repeats the column headings as an ordinary table row; skip it.
+HEADER_FIRST_CELLS = {"agreement", "agreement code"}
+
+
+def is_header_row(first_cell):
+    return (first_cell or "").replace(" ", " ").strip().lower() in HEADER_FIRST_CELLS
+
+
 # ── parsers (identical to refresh_dashboard.py) ──────────────────────
 
 def parse_loan_board(csv_text, loc_meta):
@@ -165,6 +173,8 @@ def parse_payments(html_text):
             continue
         if cells[0] == "":
             cells = cells[1:]
+        if is_header_row(cells[0]):
+            continue
         amt_text = cells[5] if len(cells) > 5 else "0"
         drawn_text = cells[6] if len(cells) > 6 else "0"
         ccy = "USD"
@@ -203,6 +213,8 @@ def parse_fees(html_text):
             continue
         if cells[0] == "":
             cells = cells[1:]
+        if is_header_row(cells[0]):
+            continue
         fees.append({
             "agreement": cells[0].strip(),
             "days": int(parse_money(cells[1])) if cells[1].strip() else 0,

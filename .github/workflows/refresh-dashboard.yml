@@ -11,6 +11,8 @@ name: Refresh LOC Dashboard
 
 on:
   push:
+    branches:
+      - main
     paths:
       - 'data/**'
 

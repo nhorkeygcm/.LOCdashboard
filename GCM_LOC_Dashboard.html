@@ -667,7 +667,7 @@ const LOC_META = {
   "GSF II_ACCT":{"display":"GSF II","lender":"Wells Fargo","client":"Commingled","admin":"SEI","ccy":"USD","commitment":80000000,"vertical":"PEREI"},
   "Ballmer_ACCT":{"display":"New Pathways","lender":"EWB","client":"Ballmer","admin":"SEI","ccy":"USD","commitment":5000000,"vertical":"PEREI","internal_target_cleanup":"90"},
   "ADVANCE_ACCT":{"display":"Advance","lender":"SMBC","client":"Commingled","admin":"SEI","ccy":"USD","commitment":20000000,"vertical":"PEREI","required_cleanup":"90","internal_target_cleanup":"90"},
-  "ADVANCE II_ACCT":{"display":"Advance II","lender":"JPM","client":"Commingled","admin":"SEI","ccy":"USD","commitment":50000000,"vertical":"PEREI","required_cleanup":"180","internal_target_cleanup":"180"},
+  "ADVANCE II_ACCT":{"display":"Advance II","lender":"JPMorgan","client":"Commingled","admin":"SEI","ccy":"USD","commitment":50000000,"vertical":"PEREI","required_cleanup":"180","internal_target_cleanup":"180"},
   "Z Green_ACCT":{"display":"AZ Evergreen","lender":"UBS Switzerland","client":"Zurich","admin":"Centaur","ccy":"USD","commitment":30000000,"vertical":"PEREI","distribution_rules":"2mo Capital Event","required_cleanup":"365","internal_target_cleanup":"365"},
   "Alpha Z IV_ACCT":{"display":"AZ VI","lender":"UBS Switzerland","client":"Zurich","admin":"SEI","ccy":"USD","commitment":25000000,"vertical":"PEREI","distribution_rules":"2mo Capital Event","required_cleanup":"180","internal_target_cleanup":"90"},
   "Alpha Z PE_ACCT":{"display":"AZ PE I","lender":"UBS Switzerland","client":"Zurich","admin":"SEI","ccy":"USD","commitment":5000000,"vertical":"PEREI","distribution_rules":"2mo Capital Event","required_cleanup":"180","internal_target_cleanup":"90"},
@@ -739,7 +739,6 @@ const PAY_MAP = {
   "WPP Infra II":["WPP_Infra_II_ACCT"],
   "WPP UK":["WPP_UK_ACCT"],
   "REV 2024 ST":["REV 2024 ST_ACCT"],
-  "Credit Spirit IV":["Credit Spirit IV_ACCT"],
   "Credit Spirit V":["Credit Spirit V_ACCT"],
   "CREDIT SPIRIT V":["Credit Spirit V_ACCT"],
   "EWIF II":["EWIF II_ACCT"],
@@ -759,11 +758,11 @@ const PAY_MAP = {
 const PEREI_FEE_AGREEMENTS = new Set([
   "TRINITY","Nestle-2025","Nestle","AZ UBS Umbrella","ADVANCE II","ADVANCE",
   "GSF II","GSF IV","MS RE","GCM PACIFIC 2020","GSF III","GCF III","PCF",
-  "TRS Priv Mkts","ELEVATE","CIS IV","MACIII-A","POBA","WPP","IAF II",
+  "TRS Priv Mkts","ELEVATE","CIS IV","POBA","WPP","IAF II",
   "CGIF","CSF I","REV 2024 ST","EDISTO 2026","CIS III",
-  "WPP Infra II","WPP UK","Credit Spirit IV","Credit Spirit V","ICENI-ECI","CPE","CPE",
+  "WPP Infra II","WPP UK","Credit Spirit V","ICENI-ECI","CPE",
   "EWIF II","PARKLAND 2026-1 Private Equity","PARKLAND 2026-2 Private Credit","PARKLAND",
-  "Nippon","LIF","Peloton III","GCF II","GSF III","CSF I",
+  "Nippon","LIF","Peloton III","GCF II",
   "TPSF Credit 2026-1 DI"
 ]);
 

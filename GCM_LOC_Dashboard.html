@@ -690,7 +690,7 @@ const LOC_META = {
   "Trinity Private Equity_ACCT":{"display":"Trinity Private Equity","lender":"JPMorgan","client":"Trinity","admin":"SEI","ccy":"USD","commitment":650000000,"vertical":"PEREI","distribution_rules":"$1M minimum","required_cleanup":"365CD draw by draw"},
   "Trinity Private Credit_ACCT":{"display":"Trinity Private Credit","lender":"JPMorgan","client":"Trinity","admin":"SEI","ccy":"USD","commitment":650000000,"vertical":"PEREI","distribution_rules":"$1M minimum","required_cleanup":"365CD draw by draw"},
   "Trinity Real Assets_ACCT":{"display":"Trinity Real Assets","lender":"JPMorgan","client":"Trinity","admin":"SEI","ccy":"USD","commitment":650000000,"vertical":"PEREI","distribution_rules":"$1M minimum","required_cleanup":"365CD draw by draw"},
-  "PCF_ACCT":{"display":"PCF","lender":"East West Bank","client":"Commingled","admin":"SEI","ccy":"USD","commitment":60000000,"vertical":"PEREI","distribution_rules":"Annual Distribution up to 5% of NAV, at GP discretion (see ADS for full terms)","required_cleanup":"TBD","internal_target_cleanup":"TBD"},
+  "PCF_ACCT_AB":{"display":"PCF","lender":"JPMorgan","client":"Commingled","admin":"SEI","ccy":"USD","commitment":100000000,"vertical":"PEREI","distribution_rules":"Annual Distribution up to 5% of NAV, at GP discretion (see ADS for full terms)"},
   "CSF I_ACCT":{"display":"CSF I","lender":"EWB","client":"Commingled","admin":"SEI","ccy":"USD","commitment":75000000,"vertical":"PEREI","distribution_rules":"GP returns any contributed funds not used/reserved for a drawdown purpose, pro rata, within 90 days of contribution (unless GP reasonably anticipates using them promptly thereafter)"},
   "TRS Priv Mkts_ACCT":{"display":"TRS Priv Mkts","lender":"Goldman Sachs","client":"","admin":"GCM","ccy":"USD","commitment":125000000,"vertical":"PEREI","distribution_rules":"1st month of quarter: proceeds from prior 2mo; 2nd month: proceeds from prior month; 3rd month: no distribution","internal_target_cleanup":"50"},
   "ELEVATE_ACCT":{"display":"Elevate","lender":"Goldman Sachs","client":"Commingled","admin":"SEI","ccy":"USD","commitment":65000000,"vertical":"PEREI","required_cleanup":"270","internal_target_cleanup":"90"},
@@ -712,7 +712,7 @@ const LOC_META = {
 const PAY_MAP = {
   "TRINITY":["Trinity Private Equity_ACCT","Trinity Private Credit_ACCT","Trinity Real Assets_ACCT"],
   "Ballmer":["Ballmer_ACCT"],
-  "PCF":["PCF_ACCT"],
+  "PCF":["PCF_ACCT_AB"],
   "POBA":["POBA_ACCT"],
   "WPP":["WPP_ACCT","WPP_Infra_II_ACCT","WPP_UK_ACCT"],
   "Nestle":["Nestle_ACCT"],

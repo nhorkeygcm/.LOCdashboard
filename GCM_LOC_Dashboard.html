@@ -708,6 +708,7 @@ const LOC_META = {
   "EWIF II_ACCT":{"display":"EWIF II","lender":"BMO","client":"EWIF","admin":"SEI","ccy":"USD","commitment":75000000,"vertical":"PEREI"},
   "PARKLAND 2026-1 Private Equity_ACCT":{"display":"Purple Hines PE","lender":"EWB","client":"Purple Hines","admin":"GCM","ccy":"USD","commitment":30000000,"vertical":"PEREI"},
   "PARKLAND 2026-2 Private Credit_ACCT":{"display":"Purple Hines PC","lender":"EWB","client":"Purple Hines","admin":"GCM","ccy":"USD","commitment":30000000,"vertical":"PEREI"},
+  "TPSF Credit 2026-1 DI_ACCT":{"display":"TPSF Credit","lender":"EWB","client":"","admin":"SS&C","ccy":"USD","commitment":20000000,"vertical":"PEREI"},
   "INDEX_ACCT":{"display":"Index Fund","lender":"TBD","client":"","admin":"TBD","ccy":"USD","commitment":0,"vertical":"PEREI","placeholder":true}
 };
 
@@ -752,7 +753,8 @@ const PAY_MAP = {
   "CIS II":["CIS II_ACCT"],
   "GCF II":["GCF II_ACCT"],
   "GSF III":["GSF III_ACCT"],
-  "CSF I":["CSF I_ACCT"]
+  "CSF I":["CSF I_ACCT"],
+  "TPSF Credit 2026-1 DI":["TPSF Credit 2026-1 DI_ACCT"]
 };
 
 const PEREI_FEE_AGREEMENTS = new Set([
@@ -762,7 +764,8 @@ const PEREI_FEE_AGREEMENTS = new Set([
   "CGIF","CSF I","REV 2024 ST","EDISTO 2026","CIS III",
   "WPP Infra II","WPP UK","Credit Spirit IV","Credit Spirit V","ICENI-ECI","CPE","CPE",
   "EWIF II","PARKLAND 2026-1 Private Equity","PARKLAND 2026-2 Private Credit",
-  "Nippon","LIF","Peloton III","CIS II","GCF II","GSF III","CSF I"
+  "Nippon","LIF","Peloton III","CIS II","GCF II","GSF III","CSF I",
+  "TPSF Credit 2026-1 DI"
 ]);
 
 // Normalize non-breaking spaces (\xa0) to regular spaces for Hazeltree data

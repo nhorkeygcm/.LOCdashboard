@@ -280,6 +280,34 @@ def report_unmapped(loan_csv, payments, fees, loc_meta, html_text):
         print(f"      WARNING: could not build unmapped-name report ({e}); continuing.")
 
 
+# ── publish guard: refuse to overwrite a good snapshot with a bad one ─
+
+# Fail if today's facility count falls below this share of the count
+# already on the live dashboard (e.g. 40 live -> fail at 19 or fewer).
+MIN_FACILITY_RATIO = 0.5
+
+
+def snapshot_facility_count(html_text):
+    """Facilities in the snapshot currently embedded in the HTML, or None."""
+    match = re.search(r"const facilities = (\[.*?\]);", html_text, re.DOTALL)
+    if not match:
+        return None
+    try:
+        return len(json.loads(match.group(1)))
+    except ValueError:
+        return None
+
+
+def refresh_problem(new_count, previous_count):
+    """Return a reason string if this refresh must not be published, else None."""
+    if new_count == 0:
+        return "parsed 0 facilities (empty, truncated or malformed loan board?)"
+    if previous_count and new_count < previous_count * MIN_FACILITY_RATIO:
+        return (f"facility count fell from {previous_count} to {new_count}, "
+                f"more than {int((1 - MIN_FACILITY_RATIO) * 100)}% (bad or partial loan board?)")
+    return None
+
+
 # ── snapshot injection (identical to refresh_dashboard.py) ───────────
 
 def inject_snapshot(html_text, facilities, payments, fees, data_date):
@@ -373,6 +401,20 @@ def main():
     print(f"      {len(payments)} upcoming payments")
     print(f"      {len(fees)} upcoming fees")
     report_unmapped(loan_csv, payments, fees, loc_meta, html)
+
+    # Guard: never replace the live snapshot with an empty or gutted one.
+    previous = snapshot_facility_count(html)
+    if previous is None:
+        print("      WARNING: could not read current snapshot; only the zero-facility check applies.")
+    else:
+        print(f"      Live dashboard currently has {previous} facilities.")
+    problem = refresh_problem(len(facilities), previous)
+    if problem:
+        print()
+        print(f"ERROR: Refusing to publish this refresh: {problem}.")
+        print("       The dashboard HTML was NOT changed; the live page keeps the last good data.")
+        print("       Check the data/ files, then re-run the workflow.")
+        sys.exit(1)
 
     data_date = datetime.now().strftime("%Y-%m-%d")
 

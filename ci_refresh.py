@@ -14,6 +14,7 @@ To remove this automation:
 """
 
 import csv, io, json, os, re, sys
+from collections import Counter
 from datetime import datetime
 from bs4 import BeautifulSoup
 
@@ -228,6 +229,57 @@ def parse_fees(html_text):
     return fees
 
 
+# ── unmapped-name report (log only; never changes the output) ────────
+
+def load_pay_map(html_text):
+    match = re.search(r"const PAY_MAP = \{(.*?)\};", html_text, re.DOTALL)
+    body = match.group(1).strip().rstrip(",")
+    return json.loads("{" + body + "}")
+
+
+def load_fee_agreements(html_text):
+    match = re.search(r"const PEREI_FEE_AGREEMENTS = new Set\(\[(.*?)\]\);", html_text, re.DOTALL)
+    body = match.group(1).strip().rstrip(",")
+    return json.loads("[" + body + "]")
+
+
+def _nbsp(s):
+    return (s or "").replace(" ", " ")
+
+
+def report_unmapped(loan_csv, payments, fees, loc_meta, html_text):
+    """Print every loan-board account, payment agreement and fee agreement
+    the dashboard config doesn't recognise, so Hazeltree renames show up in
+    the Actions log the same day. Matching mirrors the dashboard exactly."""
+    try:
+        rows = csv.DictReader(io.StringIO(loan_csv))
+        accts = Counter(
+            (r.get("Account") or "").strip() for r in rows
+            if normalize_acct(r.get("Account", ""), loc_meta) is None
+        )
+        pay_map = load_pay_map(html_text)
+        pay_unmapped = Counter(
+            _nbsp(p["agreement"]) for p in payments if _nbsp(p["agreement"]) not in pay_map
+        )
+        fee_names = {x.lower() for x in load_fee_agreements(html_text)}
+        fee_unmapped = Counter(
+            _nbsp(f["agreement"]) for f in fees if _nbsp(f["agreement"]).lower() not in fee_names
+        )
+        sections = [
+            ("Loan board accounts not in LOC_META", accts),
+            ("Payment agreements not in PAY_MAP", pay_unmapped),
+            ("Fee agreements not in PEREI_FEE_AGREEMENTS", fee_unmapped),
+        ]
+        print("      Unmapped names (not shown on dashboard; expected for non-PEREI,")
+        print("      but a PEREI name here usually means Hazeltree renamed it):")
+        for title, counts in sections:
+            print(f"        {title}: {len(counts)}")
+            for name, n in sorted(counts.items(), key=lambda kv: kv[0].lower()):
+                print(f"          - {name!r} ({n} row{'s' if n != 1 else ''})")
+    except Exception as e:  # reporting must never block a refresh
+        print(f"      WARNING: could not build unmapped-name report ({e}); continuing.")
+
+
 # ── snapshot injection (identical to refresh_dashboard.py) ───────────
 
 def inject_snapshot(html_text, facilities, payments, fees, data_date):
@@ -320,6 +372,7 @@ def main():
     print(f"      {len(facilities)} facilities ({len(active)} with active draws)")
     print(f"      {len(payments)} upcoming payments")
     print(f"      {len(fees)} upcoming fees")
+    report_unmapped(loan_csv, payments, fees, loc_meta, html)
 
     data_date = datetime.now().strftime("%Y-%m-%d")
 

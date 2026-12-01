@@ -310,6 +310,18 @@ def refresh_problem(new_count, previous_count):
 
 # ── snapshot injection (identical to refresh_dashboard.py) ───────────
 
+def refreshed_time_label():
+    """' · Updated 1:33 PM CT' (Chicago time of this refresh), or '' if the
+    time zone database isn't available, so the header just shows the date."""
+    try:
+        from zoneinfo import ZoneInfo
+        now = datetime.now(ZoneInfo("America/Chicago"))
+    except Exception:
+        return ""
+    hour = now.hour % 12 or 12
+    return f" · Updated {hour}:{now.minute:02d} {'AM' if now.hour < 12 else 'PM'} CT"
+
+
 def inject_snapshot(html_text, facilities, payments, fees, data_date):
     fac_json = json.dumps(facilities, ensure_ascii=False)
     pay_json = json.dumps(payments, ensure_ascii=False)
@@ -346,7 +358,7 @@ def inject_snapshot(html_text, facilities, payments, fees, data_date):
     )
     html_text = re.sub(
         r"'Data as of [^']*'",
-        "'Data as of " + long_date + " \u00b7 Hit Refresh to load latest'",
+        "'Data as of " + long_date + refreshed_time_label() + "'",
         html_text,
     )
     html_text = re.sub(

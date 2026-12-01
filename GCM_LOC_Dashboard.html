@@ -1985,9 +1985,8 @@ function loadSnapshot() {
   document.getElementById('statusText').textContent = 'Snapshot · Dec 1';
   const pill = document.getElementById('statusPill');
   pill.classList.add('stale');
-  // Show last-refreshed time
-  var refreshTime = new Date().toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
-  document.getElementById('dataDateLabel').textContent = 'Data as of December 1, 2026 · Hit Refresh to load latest' + refreshTime;
+  // Date of the data, plus the time of the last refresh (both written by ci_refresh.py)
+  document.getElementById('dataDateLabel').textContent = 'Data as of December 1, 2026 · Updated 1:33 PM CT';
 
   populateLenderFilter();
   updateMetrics();

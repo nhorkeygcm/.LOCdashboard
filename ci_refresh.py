@@ -28,6 +28,10 @@ DATA_FILES = {
     "fees":       os.path.join(DATA_DIR, "upcoming_fees.txt"),
 }
 
+# Optional: cleanup provisions exported from Treasury Hub (Fabric prefs.series).
+# If missing or unusable, the dashboard keeps whatever it shows today.
+PREFS_FILE = os.path.join(DATA_DIR, "prefs_series.json")
+
 
 # ── helpers (identical to refresh_dashboard.py) ──────────────────────
 
@@ -308,6 +312,127 @@ def refresh_problem(new_count, previous_count):
     return None
 
 
+# ── cleanup provisions from Treasury Hub (optional; never blocks) ─────
+#
+# data/prefs_series.json holds rows from Fabric prefs.series. Values are
+# calendar days; 0 means "no provision". Each dashboard facility points at a
+# portfolio via LOC_META "pref_portfolio_id". The result goes into the
+# machine-written `const prefs = {...};` line inside loadSnapshot(); LOC_META
+# is never rewritten. If anything is wrong with the file, that line is left
+# exactly as it is, so the page keeps showing what it shows today.
+
+MIN_PREF_PORTFOLIOS = 30
+PREFS_SLOT = re.compile(r"const prefs = \{.*?\};", re.DOTALL)
+
+
+def _pref_rows(data):
+    """Accept a plain list, {"rows": [...]}, or Power Automate's SQL shape
+    {"ResultSets": {"Table1": [...]}}. Returns a list or None."""
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        if isinstance(data.get("rows"), list):
+            return data["rows"]
+        rs = data.get("ResultSets")
+        if isinstance(rs, dict) and isinstance(rs.get("Table1"), list):
+            return rs["Table1"]
+    return None
+
+
+def _whole_days(v):
+    """Non-negative whole number of days, or None if the value is unusable."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v if v >= 0 else None
+    if isinstance(v, float) and v.is_integer():
+        return int(v) if v >= 0 else None
+    if isinstance(v, str) and v.strip().isdigit():
+        return int(v.strip())
+    return None
+
+
+def load_prefs(path):
+    """Return ({portfolio_id: {"req": int, "tgt": int}}, None) when the file is
+    usable, or (None, reason) when it isn't."""
+    if not os.path.exists(path):
+        return None, "no prefs_series.json"
+    with open(path, "r", encoding="utf-8-sig") as f:
+        text = f.read()
+    if not text.strip():
+        return None, "prefs_series.json is empty"
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        return None, f"prefs_series.json is not valid JSON ({e})"
+    rows = _pref_rows(data)
+    if rows is None:
+        return None, "prefs_series.json has an unrecognised layout"
+
+    by_pid, skipped = {}, 0
+    for r in rows:
+        if not isinstance(r, dict):
+            skipped += 1
+            continue
+        pid = _whole_days(r.get("PortfolioId"))
+        req = _whole_days(r.get("requiredCleanupProvision"))
+        tgt = _whole_days(r.get("internalTargetCleanupProvision"))
+        if pid is None or req is None or tgt is None:
+            skipped += 1
+            continue
+        by_pid.setdefault(pid, set()).add((req, tgt))
+    if skipped:
+        print(f"      Prefs: skipped {skipped} row(s) with missing or invalid values.")
+    if len(by_pid) < MIN_PREF_PORTFOLIOS:
+        return None, (f"prefs_series.json has only {len(by_pid)} usable portfolio(s) "
+                      f"(need at least {MIN_PREF_PORTFOLIOS})")
+
+    prefs = {}
+    for pid, values in by_pid.items():
+        req = max(v[0] for v in values)
+        tgt = max(v[1] for v in values)
+        if len(values) > 1:
+            print(f"      WARNING: Prefs portfolio {pid}: series disagree {sorted(values)}; "
+                  f"using the largest (required {req}, internal {tgt}).")
+        prefs[pid] = {"req": req, "tgt": tgt}
+    return prefs, None
+
+
+def apply_prefs(html_text, loc_meta, prefs_path=PREFS_FILE):
+    """Return the HTML with the prefs line refreshed, or unchanged on any problem."""
+    try:
+        prefs, reason = load_prefs(prefs_path)
+        if prefs is None:
+            print(f"      Cleanup provisions: {reason}; leaving them as they are.")
+            return html_text
+        if not PREFS_SLOT.search(html_text):
+            print("      Cleanup provisions: page has no prefs slot; leaving them as they are.")
+            return html_text
+
+        wanted = {}
+        for acct, meta in loc_meta.items():
+            pid = meta.get("pref_portfolio_id")
+            if pid is not None:
+                wanted.setdefault(pid, []).append(meta.get("display", acct))
+        if not wanted:
+            print("      Cleanup provisions: no facility has a pref_portfolio_id; leaving them as they are.")
+            return html_text
+
+        # Publish only the portfolios the dashboard actually uses.
+        used = {str(pid): prefs[pid] for pid in sorted(wanted) if pid in prefs}
+        missing = sorted(pid for pid in wanted if pid not in prefs)
+        for pid in missing:
+            print(f"      WARNING: Prefs has no portfolio {pid} ({', '.join(wanted[pid])}); "
+                  f"that facility keeps its LOC_META values.")
+        print(f"      Cleanup provisions: {len(used)} portfolio(s) from Treasury Hub "
+              f"({len(prefs)} in file).")
+        prefs_json = json.dumps(used, separators=(",", ":"))
+        return PREFS_SLOT.sub(lambda m: "const prefs = " + prefs_json + ";", html_text, count=1)
+    except Exception as e:  # provisions must never block a refresh
+        print(f"      WARNING: could not apply cleanup provisions ({e}); leaving them as they are.")
+        return html_text
+
+
 # ── snapshot injection (identical to refresh_dashboard.py) ───────────
 
 def refreshed_time_label():
@@ -433,6 +558,7 @@ def main():
     # 4. Inject and write
     print(f"[4/4] Injecting snapshot (date: {data_date})...")
     html = inject_snapshot(html, facilities, payments, fees, data_date)
+    html = apply_prefs(html, loc_meta)
     with open(DASHBOARD, "w", encoding="utf-8") as f:
         f.write(html)
     print("      Dashboard HTML updated.")

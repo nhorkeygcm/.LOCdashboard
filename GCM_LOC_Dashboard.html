@@ -873,10 +873,21 @@ function daysTag(d) {
   return `<span class="tag tag-ok">${days}d</span>`;
 }
 
+// Cleanup provisions, in calendar days. Treasury Hub values (state.prefs, written into the
+// snapshot by ci_refresh.py) win when the facility's portfolio is there; 0 means no provision.
+// Otherwise fall back to the values typed in LOC_META.
+function cleanupProvisions(meta) {
+  meta = meta || {};
+  const p = (meta.pref_portfolio_id != null && state.prefs) ? state.prefs[meta.pref_portfolio_id] : null;
+  if (p) return { req: p.req > 0 ? String(p.req) : '', tgt: p.tgt > 0 ? String(p.tgt) : '' };
+  return { req: meta.required_cleanup || '', tgt: meta.internal_target_cleanup || '' };
+}
+
 function adsInfoBar(meta) {
   const dist = meta.distribution_rules || 'N/A';
-  const reqClean = meta.required_cleanup || 'N/A';
-  const tgtClean = meta.internal_target_cleanup || 'N/A';
+  const prov = cleanupProvisions(meta);
+  const reqClean = prov.req || 'N/A';
+  const tgtClean = prov.tgt || 'N/A';
   const item = (label, val, color) => `<div style="flex:1;min-width:180px"><div style="font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:2px">${label}</div><div style="font-size:11px;color:${val==='N/A'?'var(--text-muted)':(color||'var(--text-sec)')};line-height:1.4">${val}</div></div>`;
   return `<div style="display:flex;flex-wrap:wrap;gap:16px;padding:10px 14px;margin-bottom:10px;background:var(--navy-mid);border:1px solid var(--border);border-radius:8px">
     ${item('Distribution Rules', dist)}
@@ -1661,8 +1672,9 @@ function buildCleanupFacilities() {
     const name = meta.display || f.portfolio;
     const lender = meta.lender || '—';
     const ccy = meta.ccy || 'USD';
-    const reqDays = parseCleanupDays(meta.required_cleanup);
-    const tgtDays = parseCleanupDays(meta.internal_target_cleanup);
+    const prov = cleanupProvisions(meta);
+    const reqDays = parseCleanupDays(prov.req);
+    const tgtDays = parseCleanupDays(prov.tgt);
     if (reqDays === null && tgtDays === null) {
       // No cleanup provision — still show, but all draws are "On Track" with N/A bars
     }
@@ -1977,9 +1989,13 @@ function loadSnapshot() {
   const fees = [{"agreement": "TRS PRIV MKTS", "days": 4, "reset_date": "12/12/2026", "amount": 0.0, "unused_amount": 125000000.0, "fee_type": "Commitment Fee", "rate_type": "Fixed", "rate": "0.10%"}, {"agreement": "IAF II", "days": 8, "reset_date": "12/16/2026", "amount": 0.0, "unused_amount": 150000000.0, "fee_type": "Administration Fee", "rate_type": "Fixed", "rate": "0.15%"}, {"agreement": "IAF II", "days": 8, "reset_date": "12/16/2026", "amount": 0.0, "unused_amount": 50000000.0, "fee_type": "Extension Fee", "rate_type": "Fixed", "rate": "0.15%"}];
 
 
+  // Cleanup provisions by Treasury Hub portfolio id (written by ci_refresh.py; empty = use LOC_META values)
+  const prefs = {};
+
   state.facilities = facilities;
   state.payments = payments;
   state.fees = fees;
+  state.prefs = prefs;
   state.dataDate = '2026-12-08';
 
   document.getElementById('statusText').textContent = 'Snapshot · Dec 8';

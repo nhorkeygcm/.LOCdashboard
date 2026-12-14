@@ -415,7 +415,7 @@ tr.fac-row-active td:first-child{border-left:2px solid var(--accent)}
 .ux-press-sm{transform:scale(.985)!important;transition:transform 70ms var(--ux-ease)!important}
 .tab:active,tr[onclick]:active td,.cw-summary:active .cw-cell{filter:brightness(.97)}
 
-/* Click pulse: buttons (full) and Paydown status tiles (smaller) */
+/* Click pulse: buttons and page tabs (full) and Paydown status tiles (smaller) */
 @keyframes ux-pop{0%{transform:scale(.96)}55%{transform:scale(1.03)}100%{transform:scale(1)}}
 @keyframes ux-ring{0%{box-shadow:0 0 0 0 var(--ux-ring)}100%{box-shadow:0 0 0 8px transparent}}
 @keyframes ux-pop-sm{0%{transform:scale(.985)}55%{transform:scale(1.012)}100%{transform:scale(1)}}
@@ -2255,9 +2255,9 @@ loadSnapshot();
     };
   }
 
-  // 1. Click pulse: buttons, plus a smaller one for the Paydown status tiles.
+  // 1. Click pulse: buttons and the three page tabs, plus a smaller one for the Paydown status tiles.
   //    Pages re-draw on click, so the pulse goes on the freshly drawn element.
-  const PULSE = '.btn, .export-btn, .theme-option';
+  const PULSE = '.btn, .export-btn, .theme-option, .tab[id^="tab-"]';
   const PULSE_SM = '#cleanupSummaryCards .pay-sum-card[onclick]';
   function pulseTarget(e) {
     const big = e.target.closest(PULSE);

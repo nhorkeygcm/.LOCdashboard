@@ -435,16 +435,37 @@ def apply_prefs(html_text, loc_meta, prefs_path=PREFS_FILE):
 
 # ── snapshot injection (identical to refresh_dashboard.py) ───────────
 
+def chicago_now():
+    """Current Chicago (CT) time, or None if the time zone database isn't available."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Chicago"))
+    except Exception:
+        return None
+
+
 def refreshed_time_label():
     """' · Updated 1:33 PM CT' (Chicago time of this refresh), or '' if the
     time zone database isn't available, so the header just shows the date."""
-    try:
-        from zoneinfo import ZoneInfo
-        now = datetime.now(ZoneInfo("America/Chicago"))
-    except Exception:
+    now = chicago_now()
+    if now is None:
         return ""
     hour = now.hour % 12 or 12
     return f" · Updated {hour}:{now.minute:02d} {'AM' if now.hour < 12 else 'PM'} CT"
+
+
+def embedded_snapshot(html_text):
+    """(facilities, payments, fees) currently embedded in the HTML, or None."""
+    found = []
+    for name in ("facilities", "payments", "fees"):
+        match = re.search(r"const " + name + r" = (\[.*?\]);", html_text, re.DOTALL)
+        if not match:
+            return None
+        try:
+            found.append(json.loads(match.group(1)))
+        except ValueError:
+            return None
+    return tuple(found)
 
 
 def inject_snapshot(html_text, facilities, payments, fees, data_date):
@@ -553,11 +574,17 @@ def main():
         print("       Check the data/ files, then re-run the workflow.")
         sys.exit(1)
 
-    data_date = datetime.now().strftime("%Y-%m-%d")
-
     # 4. Inject and write
-    print(f"[4/4] Injecting snapshot (date: {data_date})...")
-    html = inject_snapshot(html, facilities, payments, fees, data_date)
+    if embedded_snapshot(html) == (facilities, payments, fees):
+        # No new Hazeltree data (e.g. the evening safety-net run): keep the
+        # date and time of the refresh that actually brought this data.
+        print("[4/4] Hazeltree data unchanged; keeping the current date and time.")
+    else:
+        # Dates are Chicago dates, so an evening or weekend run isn't
+        # labelled with tomorrow's (UTC) date.
+        data_date = (chicago_now() or datetime.now()).strftime("%Y-%m-%d")
+        print(f"[4/4] Injecting snapshot (date: {data_date})...")
+        html = inject_snapshot(html, facilities, payments, fees, data_date)
     html = apply_prefs(html, loc_meta)
     with open(DASHBOARD, "w", encoding="utf-8") as f:
         f.write(html)

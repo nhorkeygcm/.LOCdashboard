@@ -58,7 +58,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Auto-refresh LOC data $(date -u +%Y-%m-%d)"
+            git commit -m "Auto-refresh LOC data $(TZ=America/Chicago date +%Y-%m-%d)"
             git pull --rebase origin main
             git push
           fi

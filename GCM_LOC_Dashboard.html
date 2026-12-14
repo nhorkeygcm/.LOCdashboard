@@ -386,6 +386,93 @@ tr.fac-row-active td:first-child{border-left:2px solid var(--accent)}
 .upcoming-date-cell td{padding:7px 6px;border-bottom:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upcoming-none{font-size:11px;color:var(--text-muted);padding:12px 6px;font-style:italic}
 @media(max-width:1100px){.upcoming-grid{grid-template-columns:1fr}}
+/* ── MOTION & INTERACTION LAYER ───────────────────────────────────────────────
+   Presentation only: no data, wording or calculations change here.
+   Every response finishes within 0.4s. Turned off if the computer asks for
+   reduced motion (Windows: Settings > Accessibility > Visual effects). */
+:root{
+  --ux-ease:cubic-bezier(.2,.8,.2,1);
+  --ux-spring:cubic-bezier(.34,1.4,.64,1);
+  --ux-fast:.16s; --ux-med:.28s; --ux-max:.4s;
+  --ux-ring:rgba(24,95,165,.45);
+}
+[data-theme="warm"]{--ux-ring:rgba(60,90,120,.45)}
+@supports (color:color-mix(in srgb,red,blue)){:root,[data-theme]{--ux-ring:color-mix(in srgb,var(--accent) 45%,transparent)}}
+
+/* Fast responses: nothing on the page takes longer than 0.4s */
+.main{animation-duration:var(--ux-med)}
+.m-bar-fill{transition:width var(--ux-max) var(--ux-ease)}
+
+/* Bigger click targets, same look (invisible padding around small controls) */
+.btn,.export-btn{position:relative}
+.btn::before,.export-btn::before{content:'';position:absolute;inset:-7px -5px}
+.tab{position:relative}
+.tab::before{content:'';position:absolute;inset:-3px 0}
+.search-box{cursor:text}
+
+/* Instant feedback the moment the mouse goes down */
+.ux-press{transform:scale(.96)!important;transition:transform 70ms var(--ux-ease)!important}
+.ux-press-sm{transform:scale(.985)!important;transition:transform 70ms var(--ux-ease)!important}
+.tab:active,tr[onclick]:active td,.cw-summary:active .cw-cell{filter:brightness(.97)}
+
+/* Click pulse: buttons (full) and Paydown status tiles (smaller) */
+@keyframes ux-pop{0%{transform:scale(.96)}55%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes ux-ring{0%{box-shadow:0 0 0 0 var(--ux-ring)}100%{box-shadow:0 0 0 8px transparent}}
+@keyframes ux-pop-sm{0%{transform:scale(.985)}55%{transform:scale(1.012)}100%{transform:scale(1)}}
+@keyframes ux-ring-sm{0%{box-shadow:0 0 0 0 var(--ux-ring)}100%{box-shadow:0 0 0 4px transparent}}
+.ux-pulse{animation:ux-pop .3s var(--ux-ease),ux-ring .36s ease-out}
+.ux-pulse-sm{animation:ux-pop-sm .26s var(--ux-ease),ux-ring-sm .32s ease-out}
+
+/* Sort arrows crossfade with a blur */
+.col-sort-icon{position:relative;display:inline-block}
+.ux-icon-ghost{position:absolute;left:0;top:0;pointer-events:none;animation:ux-icon-out .24s var(--ux-ease) forwards}
+.ux-icon-in{animation:ux-icon-in .26s var(--ux-ease)}
+@keyframes ux-icon-out{to{opacity:0;filter:blur(3px);transform:scale(.6)}}
+@keyframes ux-icon-in{from{opacity:0;filter:blur(3px);transform:scale(.6)}}
+
+/* Reveals use a mask that wipes top to bottom (and bottom to top when closing)
+   instead of a plain fade. The mask is sized to the part you can see, so the
+   wipe is just as visible on a long tab as on a short one. */
+@property --ux-m{syntax:'<percentage>';inherits:false;initial-value:100%}
+@keyframes ux-mask-open{from{--ux-m:0%}to{--ux-m:100%}}
+@keyframes ux-mask-close{from{--ux-m:100%}to{--ux-m:0%}}
+.drill-content,.cw-detail{animation:none}
+.ux-reveal,.ux-conceal{
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(var(--ux-m)*1.15 - 15%),transparent calc(var(--ux-m)*1.15));
+          mask-image:linear-gradient(to bottom,#000 calc(var(--ux-m)*1.15 - 15%),transparent calc(var(--ux-m)*1.15));
+  -webkit-mask-size:100% var(--ux-h,100%);mask-size:100% var(--ux-h,100%);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+}
+.ux-reveal{animation:ux-mask-open .32s cubic-bezier(.45,0,.2,1) both}
+.ux-conceal{animation:ux-mask-close .32s cubic-bezier(.5,0,.75,0) both;pointer-events:none}
+
+/* Popups stage the focus: background fades and blurs, panel springs in.
+   Any future popup can reuse this by giving its backdrop the ux-popup-bg class. */
+.theme-modal-bg,.ux-popup-bg{
+  display:flex!important;visibility:hidden;opacity:0;
+  background:rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);
+  transition:opacity var(--ux-med) var(--ux-ease),backdrop-filter var(--ux-med) var(--ux-ease),-webkit-backdrop-filter var(--ux-med) var(--ux-ease),visibility 0s linear var(--ux-med);
+}
+.theme-modal-bg.open,.ux-popup-bg.open{
+  visibility:visible;opacity:1;
+  -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+  transition-delay:0s;
+}
+.theme-modal-bg>*,.ux-popup-bg>*{transform:translateY(-6px) scale(.96);opacity:0;transition:transform var(--ux-med) var(--ux-spring),opacity var(--ux-fast) var(--ux-ease)}
+.theme-modal-bg.open>*,.ux-popup-bg.open>*{transform:none;opacity:1}
+
+/* Rubber band: the page stretches past its top/bottom edge and springs back */
+html{overscroll-behavior-y:none}
+.ux-band{will-change:transform}
+
+@media (prefers-reduced-motion: reduce){
+  .ux-pulse,.ux-pulse-sm,.ux-icon-in,.ux-reveal,.ux-conceal{animation:none!important}
+  .ux-icon-ghost{display:none}
+  .ux-reveal,.ux-conceal{-webkit-mask-image:none;mask-image:none}
+  .theme-modal-bg>*,.ux-popup-bg>*{transition:none}
+  .ux-press,.ux-press-sm{transform:none!important}
+}
 </style>
 </head>
 <body>
@@ -2060,6 +2147,270 @@ loadSnapshot();
 })();
 
 // Notes wrap naturally — no click handler needed
+
+// ─── MOTION & INTERACTION LAYER ──────────────────────────────────────────────
+// Presentation only. It wraps the existing UI functions to add motion around
+// them; it never changes what they show or calculate. Effects finish within 0.4s.
+(function uxMotion() {
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return;
+  const WIPE = 320;          // ms for one mask wipe
+  const MAX_STAGGER = 80;    // ms; wipe + stagger stays within 0.4s
+
+  function replay(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;                 // restart the animation
+    el.classList.add(cls);
+    el.addEventListener('animationend', function done(e) {
+      if (e.target !== el) return;
+      el.classList.remove(cls);
+      el.removeEventListener('animationend', done);
+    });
+  }
+  // Size the mask to the part of the element that's on screen, so the wipe is
+  // visible even when the element is much taller than the window.
+  function sizeMask(el) {
+    const r = el.getBoundingClientRect();
+    const visible = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+    const h = Math.max(24, Math.min(r.height, visible + Math.max(0, -r.top)));
+    el.style.setProperty('--ux-h', Math.round(h) + 'px');
+  }
+  function stagger(n) { return n > 1 ? Math.min(25, MAX_STAGGER / (n - 1)) : 0; }
+
+  // Wipe in, top to bottom. expand: also grow the height from 0 (drill-downs).
+  function reveal(els, expand) {
+    const list = Array.from(els || []).filter(Boolean);
+    const step = stagger(list.length);
+    list.forEach((el, i) => {
+      const delay = Math.round(i * step);
+      sizeMask(el);
+      el.style.animationDelay = delay + 'ms';
+      if (expand) {
+        const cs = getComputedStyle(el);
+        const full = { h: el.offsetHeight, pt: cs.paddingTop, pb: cs.paddingBottom };
+        Object.assign(el.style, { overflow: 'hidden', height: '0px', paddingTop: '0px', paddingBottom: '0px', transition: 'none' });
+        void el.offsetWidth;
+        Object.assign(el.style, {
+          transition: `height ${WIPE}ms cubic-bezier(.3,.7,.2,1) ${delay}ms, padding ${WIPE}ms cubic-bezier(.3,.7,.2,1) ${delay}ms`,
+          height: full.h + 'px', paddingTop: full.pt, paddingBottom: full.pb
+        });
+      }
+      replay(el, 'ux-reveal');
+      setTimeout(() => {
+        el.style.animationDelay = '';
+        el.style.removeProperty('--ux-h');
+        if (expand) ['overflow', 'height', 'paddingTop', 'paddingBottom', 'transition'].forEach(p => el.style[p] = '');
+      }, WIPE + delay + 30);
+    });
+  }
+  // Wipe out, bottom to top, while the height closes; then run `done`.
+  function conceal(els, done) {
+    const list = Array.from(els || []).filter(Boolean);
+    if (!list.length) { done(); return; }
+    const step = stagger(list.length);
+    list.forEach((el, i) => {
+      const delay = Math.round((list.length - 1 - i) * step);   // bottom rows go first
+      sizeMask(el);
+      Object.assign(el.style, { overflow: 'hidden', height: el.offsetHeight + 'px', transition: 'none', animationDelay: delay + 'ms' });
+      void el.offsetWidth;
+      Object.assign(el.style, {
+        transition: `height ${WIPE}ms cubic-bezier(.5,0,.75,0) ${delay}ms, padding ${WIPE}ms cubic-bezier(.5,0,.75,0) ${delay}ms`,
+        height: '0px', paddingTop: '0px', paddingBottom: '0px'
+      });
+      el.classList.add('ux-conceal');
+    });
+    setTimeout(done, WIPE + Math.round((list.length - 1) * step));
+  }
+
+  function wrap(name, after) {
+    const original = window[name];
+    if (typeof original !== 'function') return;
+    window[name] = function () {
+      const result = original.apply(this, arguments);
+      try { after.apply(this, arguments); } catch (e) { /* motion must never break the page */ }
+      return result;
+    };
+  }
+  // Drill-downs: wipe open after the original opens it; wipe closed before it closes.
+  function wrapToggle(name, isOpen, findEls) {
+    const original = window[name];
+    if (typeof original !== 'function') return;
+    let busy = false;
+    window[name] = function (key) {
+      if (busy) return;
+      let els = [];
+      try { els = isOpen(key) ? findEls(key) : []; } catch (e) { els = []; }
+      if (els.length) {
+        busy = true;
+        conceal(els, () => { busy = false; original.call(this, key); });
+        return;
+      }
+      const result = original.call(this, key);
+      try { if (isOpen(key)) reveal(findEls(key), true); } catch (e) {}
+      return result;
+    };
+  }
+
+  // 1. Click pulse: buttons, plus a smaller one for the Paydown status tiles.
+  //    Pages re-draw on click, so the pulse goes on the freshly drawn element.
+  const PULSE = '.btn, .export-btn, .theme-option';
+  const PULSE_SM = '#cleanupSummaryCards .pay-sum-card[onclick]';
+  function pulseTarget(e) {
+    const big = e.target.closest(PULSE);
+    if (big) return { el: big, cls: 'ux-pulse', press: 'ux-press' };
+    const small = e.target.closest(PULSE_SM);
+    if (small) return { el: small, cls: 'ux-pulse-sm', press: 'ux-press-sm' };
+    return null;
+  }
+  document.addEventListener('pointerdown', e => {
+    const t = pulseTarget(e);
+    if (t) t.el.classList.add(t.press);
+  }, true);
+  const clearPress = () => document.querySelectorAll('.ux-press,.ux-press-sm')
+    .forEach(el => el.classList.remove('ux-press', 'ux-press-sm'));
+  ['pointerup', 'pointercancel', 'dragstart'].forEach(ev => document.addEventListener(ev, clearPress, true));
+  document.addEventListener('click', e => {
+    const t = pulseTarget(e);            // capture phase: before the click re-draws the page
+    if (!t) return;
+    const key = t.el.getAttribute('onclick');
+    requestAnimationFrame(() => {
+      let el = t.el;
+      if (!el.isConnected && key) {
+        el = Array.from(document.querySelectorAll('[onclick]')).find(n => n.getAttribute('onclick') === key);
+      }
+      replay(el, t.cls);
+    });
+  }, true);
+
+  // 2. Sort arrows crossfade with a blur (only when the arrow actually changes).
+  const iconObserver = new MutationObserver(muts => {
+    muts.forEach(m => {
+      const icon = m.target;
+      if (!icon.classList || !icon.classList.contains('col-sort-icon')) return;
+      if (Array.from(m.addedNodes).some(n => n.classList && n.classList.contains('ux-icon-ghost'))) return;
+      const before = Array.from(m.removedNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('');
+      if (!before || before === icon.textContent) return;
+      const ghost = document.createElement('span');
+      ghost.className = 'ux-icon-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.textContent = before;
+      icon.appendChild(ghost);
+      ghost.addEventListener('animationend', () => ghost.remove());
+      replay(icon, 'ux-icon-in');
+    });
+  });
+  document.querySelectorAll('.col-sort-icon').forEach(icon => iconObserver.observe(icon, { childList: true }));
+
+  // 3. Mask wipes: drill-downs open/close, tab switches, Upcoming date groups.
+  wrapToggle('toggleDrill', acct => state.expandedRows.has(acct), acct => {
+    const row = Array.from(document.querySelectorAll('#facilityTbody tr[data-acct]')).find(r => r.dataset.acct === acct);
+    const next = row && row.nextElementSibling;
+    return next && next.classList.contains('drill-row') ? [next.querySelector('.drill-content')] : [];
+  });
+  wrapToggle('toggleCleanupDrill', acct => state.expandedCleanupRows.has(acct), acct => {
+    const head = Array.from(document.querySelectorAll('#cleanupTbody .cw-summary'))
+      .find(r => r.getAttribute('onclick') === "toggleCleanupDrill('" + acct + "')");
+    const rows = [];
+    for (let n = head && head.nextElementSibling; n && !n.classList.contains('cw-summary'); n = n.nextElementSibling) rows.push(n);
+    return rows;
+  });
+  wrapToggle('togglePayDrill', ag => state.expandedPayRows.has(ag), ag => {
+    const row = Array.from(document.querySelectorAll('#payTbodyFacility tr.pay-fac-row'))
+      .find(r => r.getAttribute('onclick') === "togglePayDrill('" + ag + "')");
+    const next = row && row.nextElementSibling;
+    return next && next.classList.contains('pay-drill-row') ? [next.querySelector('.pay-drill-content')] : [];
+  });
+  function revealUpcoming() {
+    const byDate = document.getElementById('upview-bydate');
+    if (byDate && byDate.style.display !== 'none') reveal(document.querySelectorAll('#upcomingGrid > *'));
+    else reveal([document.getElementById('upview-byfacility')]);
+  }
+  wrap('switchTab', tab => {
+    const c = document.getElementById('content-' + tab);
+    if (!c) return;
+    if (tab === 'upcoming') {
+      reveal([c.querySelector('.upcoming-split'), c.querySelector('.pay-controls')]);
+      revealUpcoming();
+    } else {
+      reveal(Array.from(c.children).filter(n => n.offsetHeight));
+    }
+  });
+  wrap('switchUpcomingView', () => revealUpcoming());
+
+  // 4. Rubber band past the top/bottom edge (mouse wheel, trackpad, touch).
+  //    A small spring follows your scroll and springs back the moment you stop.
+  const band = document.querySelector('.main');
+  if (band) {
+    const MAX = 72;                                     // px of stretch at most
+    const K = 520, DAMP = 0.78;                         // spring stiffness, damping ratio
+    let pull = 0, pos = 0, vel = 0, target = 0, raf = 0, last = 0, releaseTimer = 0;
+    const rubber = x => Math.sign(x) * MAX * (1 - Math.exp(-Math.abs(x) / (MAX * 1.5)));
+    const atTop = () => window.scrollY <= 0;
+    const atBottom = () => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
+    const popupOpen = () => !!document.querySelector('.theme-modal-bg.open,.ux-popup-bg.open');
+    function innerCanScroll(t, dy) {
+      for (let n = t; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
+        const s = getComputedStyle(n).overflowY;
+        if ((s === 'auto' || s === 'scroll') && n.scrollHeight > n.clientHeight) {
+          if (dy < 0 && n.scrollTop > 0) return true;
+          if (dy > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) return true;
+        }
+      }
+      return false;
+    }
+    function tick(now) {
+      const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
+      last = now;
+      const acc = -K * (pos - target) - 2 * DAMP * Math.sqrt(K) * vel;
+      vel += acc * dt;
+      pos += vel * dt;
+      if (target === 0 && Math.abs(pos) < 0.15 && Math.abs(vel) < 4) {
+        pos = vel = 0; raf = 0;
+        band.style.transform = '';
+        band.classList.remove('ux-band');
+        return;
+      }
+      band.style.transform = 'translate3d(0,' + pos.toFixed(2) + 'px,0)';
+      raf = requestAnimationFrame(tick);
+    }
+    function setPull(p) {
+      pull = p;
+      target = -rubber(pull);
+      band.classList.add('ux-band');
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    }
+    const release = () => setPull(0);
+    function push(dy, t) {
+      if (popupOpen()) return false;
+      if (pull !== 0) {                                 // already stretched: follow or relax
+        const next = pull + dy;
+        setPull(Math.sign(next) === Math.sign(pull) ? next : 0);
+        return true;
+      }
+      if (innerCanScroll(t, dy)) return false;
+      if ((dy < 0 && atTop()) || (dy > 0 && atBottom())) { setPull(dy); return true; }
+      return false;
+    }
+    window.addEventListener('wheel', e => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      if (push(dy * 0.7, e.target)) {
+        clearTimeout(releaseTimer);
+        releaseTimer = setTimeout(release, 70);
+      }
+    }, { passive: true });
+    let lastY = null;
+    window.addEventListener('touchstart', e => { lastY = e.touches[0].clientY; }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (lastY === null) return;
+      const y = e.touches[0].clientY, dy = lastY - y;
+      lastY = y;
+      push(dy, e.target);
+    }, { passive: true });
+    window.addEventListener('touchend', () => { lastY = null; if (pull) release(); }, { passive: true });
+  }
+})();
 
 </script>
 </body>

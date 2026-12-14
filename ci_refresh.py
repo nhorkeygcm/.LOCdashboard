@@ -369,7 +369,7 @@ def load_prefs(path):
     if rows is None:
         return None, "prefs_series.json has an unrecognised layout"
 
-    by_pid, skipped = {}, 0
+    by_pid, notice_by_pid, skipped = {}, {}, 0
     for r in rows:
         if not isinstance(r, dict):
             skipped += 1
@@ -381,6 +381,9 @@ def load_prefs(path):
             skipped += 1
             continue
         by_pid.setdefault(pid, set()).add((req, tgt))
+        notice = _notice_terms(r)
+        if notice:
+            notice_by_pid.setdefault(pid, set()).add(notice)
     if skipped:
         print(f"      Prefs: skipped {skipped} row(s) with missing or invalid values.")
     if len(by_pid) < MIN_PREF_PORTFOLIOS:
@@ -395,7 +398,80 @@ def load_prefs(path):
             print(f"      WARNING: Prefs portfolio {pid}: series disagree {sorted(values)}; "
                   f"using the largest (required {req}, internal {tgt}).")
         prefs[pid] = {"req": req, "tgt": tgt}
+        terms = notice_by_pid.get(pid)
+        if terms:
+            # Longest notice wins (earliest date), so a disagreement can only make us early.
+            stated = max(t[0] for t in terms)
+            minimum = max(t[1] for t in terms)
+            business = any(t[2] for t in terms)
+            cal = sorted(t[3] for t in terms)[0]
+            if len(terms) > 1:
+                print(f"      WARNING: Prefs portfolio {pid}: series disagree on capital call notice "
+                      f"{sorted(terms)}; using stated {stated}, minimum {minimum}.")
+            prefs[pid].update({"ns": stated, "nm": minimum, "bd": 1 if business else 0, "cal": cal})
     return prefs, None
+
+
+# Capital call notice terms (optional columns). Returns
+# (stated, minimum, is_business_days, calendar) or None if not usable.
+def _notice_terms(r):
+    stated = _whole_days(r.get("capitalCallStatedNoticePeriod"))
+    minimum = _whole_days(r.get("capitalCallMinimumNoticePeriod"))
+    day_type = str(r.get("capitalCallDayType") or "").strip().lower()
+    cal = str(r.get("capitalCallInvestorCalendarJurisdiction") or "").strip().upper()
+    if not stated or day_type not in ("business", "calendar"):
+        return None
+    if not minimum or minimum > stated:
+        minimum = stated
+    if day_type == "business" and cal not in HOLIDAY_CALENDARS:
+        return None  # no holiday calendar for it, so we can't count business days
+    return (stated, minimum, day_type == "business", cal)
+
+
+# ── holiday calendars for counting business days (optional; never blocks) ──
+#
+# Investor calendar jurisdiction (Treasury Hub) -> country for the `holidays`
+# package. The result goes into the machine-written `const bizHolidays = {...};`
+# line inside loadSnapshot(). Weekends are always non-business days.
+HOLIDAY_CALENDARS = {"USA": ("US", None), "GBR": ("GB", "ENG"), "LUX": ("LU", None),
+                     "KOR": ("KR", None), "CHN": ("CN", None)}
+HOLIDAYS_SLOT = re.compile(r"const bizHolidays = \{.*?\};", re.DOTALL)
+
+
+def holiday_lists(calendars, year):
+    """{calendar: [ISO dates]} for last year through two years ahead, or None."""
+    try:
+        import holidays
+    except ImportError:
+        return None
+    years = list(range(year - 1, year + 3))
+    out = {}
+    for cal in sorted(calendars):
+        country, subdiv = HOLIDAY_CALENDARS[cal]
+        kw = {"subdiv": subdiv} if subdiv else {}
+        days = holidays.country_holidays(country, years=years, **kw)
+        out[cal] = sorted(d.isoformat() for d in days if d.weekday() < 5)
+    return out
+
+
+def apply_holidays(html_text, used_prefs, year):
+    """Return the HTML with the holiday line refreshed, or unchanged on any problem."""
+    try:
+        if not HOLIDAYS_SLOT.search(html_text):
+            return html_text
+        cals = {p["cal"] for p in used_prefs.values() if p.get("bd") and p.get("cal")}
+        if not cals:
+            return html_text
+        lists = holiday_lists(cals, year)
+        if lists is None:
+            print("      Holiday calendars: `holidays` package not installed; leaving them as they are.")
+            return html_text
+        print(f"      Holiday calendars: {', '.join(sorted(lists))} ({year - 1}-{year + 2}).")
+        text = json.dumps(lists, separators=(",", ":"))
+        return HOLIDAYS_SLOT.sub(lambda m: "const bizHolidays = " + text + ";", html_text, count=1)
+    except Exception as e:  # never block a refresh
+        print(f"      WARNING: could not apply holiday calendars ({e}); leaving them as they are.")
+        return html_text
 
 
 def apply_prefs(html_text, loc_meta, prefs_path=PREFS_FILE):
@@ -426,8 +502,12 @@ def apply_prefs(html_text, loc_meta, prefs_path=PREFS_FILE):
                   f"that facility keeps its LOC_META values.")
         print(f"      Cleanup provisions: {len(used)} portfolio(s) from Treasury Hub "
               f"({len(prefs)} in file).")
+        with_notice = sum(1 for p in used.values() if "ns" in p)
+        if with_notice:
+            print(f"      Capital call notice terms: {with_notice} portfolio(s).")
         prefs_json = json.dumps(used, separators=(",", ":"))
-        return PREFS_SLOT.sub(lambda m: "const prefs = " + prefs_json + ";", html_text, count=1)
+        html_text = PREFS_SLOT.sub(lambda m: "const prefs = " + prefs_json + ";", html_text, count=1)
+        return apply_holidays(html_text, used, (chicago_now() or datetime.now()).year)
     except Exception as e:  # provisions must never block a refresh
         print(f"      WARNING: could not apply cleanup provisions ({e}); leaving them as they are.")
         return html_text

@@ -40,7 +40,11 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install beautifulsoup4
+        run: |
+          pip install beautifulsoup4
+          # Holiday calendars for capital call notice dates. Optional: if this
+          # fails, the refresh still runs and the page keeps its last calendars.
+          pip install "holidays==0.110" || echo "holidays package not installed"
 
       - name: Check for data files
         run: |

@@ -388,18 +388,18 @@ tr.fac-row-active td:first-child{border-left:2px solid var(--accent)}
 @media(max-width:1100px){.upcoming-grid{grid-template-columns:1fr}}
 /* ── MOTION & INTERACTION LAYER ───────────────────────────────────────────────
    Presentation only: no data, wording or calculations change here.
-   Every response finishes within 0.4s. Turned off if the computer asks for
+   Every response finishes within 0.3s. Turned off if the computer asks for
    reduced motion (Windows: Settings > Accessibility > Visual effects). */
 :root{
   --ux-ease:cubic-bezier(.2,.8,.2,1);
   --ux-spring:cubic-bezier(.34,1.4,.64,1);
-  --ux-fast:.16s; --ux-med:.28s; --ux-max:.4s;
+  --ux-fast:.14s; --ux-med:.2s; --ux-max:.3s;
   --ux-ring:rgba(24,95,165,.45);
 }
 [data-theme="warm"]{--ux-ring:rgba(60,90,120,.45)}
 @supports (color:color-mix(in srgb,red,blue)){:root,[data-theme]{--ux-ring:color-mix(in srgb,var(--accent) 45%,transparent)}}
 
-/* Fast responses: nothing on the page takes longer than 0.4s */
+/* Fast responses: nothing on the page takes longer than 0.3s */
 .main{animation-duration:var(--ux-med)}
 .m-bar-fill{transition:width var(--ux-max) var(--ux-ease)}
 
@@ -420,31 +420,33 @@ tr.fac-row-active td:first-child{border-left:2px solid var(--accent)}
 @keyframes ux-ring{0%{box-shadow:0 0 0 0 var(--ux-ring)}100%{box-shadow:0 0 0 8px transparent}}
 @keyframes ux-pop-sm{0%{transform:scale(.985)}55%{transform:scale(1.012)}100%{transform:scale(1)}}
 @keyframes ux-ring-sm{0%{box-shadow:0 0 0 0 var(--ux-ring)}100%{box-shadow:0 0 0 4px transparent}}
-.ux-pulse{animation:ux-pop .3s var(--ux-ease),ux-ring .36s ease-out}
-.ux-pulse-sm{animation:ux-pop-sm .26s var(--ux-ease),ux-ring-sm .32s ease-out}
+.ux-pulse{animation:ux-pop .22s var(--ux-ease),ux-ring .3s ease-out}
+.ux-pulse-sm{animation:ux-pop-sm .2s var(--ux-ease),ux-ring-sm .26s ease-out}
 
 /* Sort arrows crossfade with a blur */
 .col-sort-icon{position:relative;display:inline-block}
-.ux-icon-ghost{position:absolute;left:0;top:0;pointer-events:none;animation:ux-icon-out .24s var(--ux-ease) forwards}
-.ux-icon-in{animation:ux-icon-in .26s var(--ux-ease)}
+.ux-icon-ghost{position:absolute;left:0;top:0;pointer-events:none;animation:ux-icon-out .16s var(--ux-ease) forwards}
+.ux-icon-in{animation:ux-icon-in .18s var(--ux-ease)}
 @keyframes ux-icon-out{to{opacity:0;filter:blur(3px);transform:scale(.6)}}
 @keyframes ux-icon-in{from{opacity:0;filter:blur(3px);transform:scale(.6)}}
 
 /* Reveals use a mask that wipes top to bottom (and bottom to top when closing)
    instead of a plain fade. The mask is sized to the part you can see, so the
    wipe is just as visible on a long tab as on a short one. */
-@property --ux-m{syntax:'<percentage>';inherits:false;initial-value:100%}
-@keyframes ux-mask-open{from{--ux-m:0%}to{--ux-m:100%}}
-@keyframes ux-mask-close{from{--ux-m:100%}to{--ux-m:0%}}
+@property --ux-m{syntax:'<number>';inherits:false;initial-value:1}
+@keyframes ux-mask-open{from{--ux-m:0}to{--ux-m:1}}
+@keyframes ux-mask-close{from{--ux-m:1}to{--ux-m:0}}
 .drill-content,.cw-detail{animation:none}
 .ux-reveal,.ux-conceal{
-  -webkit-mask-image:linear-gradient(to bottom,#000 calc(var(--ux-m)*1.15 - 15%),transparent calc(var(--ux-m)*1.15));
-          mask-image:linear-gradient(to bottom,#000 calc(var(--ux-m)*1.15 - 15%),transparent calc(var(--ux-m)*1.15));
+  /* a soft 28px edge that travels down (open) or up (close) */
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc((100% + 28px)*var(--ux-m) - 28px),transparent calc((100% + 28px)*var(--ux-m)));
+          mask-image:linear-gradient(to bottom,#000 calc((100% + 28px)*var(--ux-m) - 28px),transparent calc((100% + 28px)*var(--ux-m)));
   -webkit-mask-size:100% var(--ux-h,100%);mask-size:100% var(--ux-h,100%);
+  -webkit-mask-position:0 var(--ux-y,0);mask-position:0 var(--ux-y,0);
   -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
 }
-.ux-reveal{animation:ux-mask-open .32s cubic-bezier(.45,0,.2,1) both}
-.ux-conceal{animation:ux-mask-close .32s cubic-bezier(.5,0,.75,0) both;pointer-events:none}
+.ux-reveal{animation:ux-mask-open var(--ux-open-t,.22s) cubic-bezier(.22,1,.36,1) both}
+.ux-conceal{animation:ux-mask-close .18s cubic-bezier(.4,0,.2,1) both;pointer-events:none}
 
 /* Popups stage the focus: background fades and blurs, panel springs in.
    Any future popup can reuse this by giving its backdrop the ux-popup-bg class. */
@@ -461,10 +463,6 @@ tr.fac-row-active td:first-child{border-left:2px solid var(--accent)}
 }
 .theme-modal-bg>*,.ux-popup-bg>*{transform:translateY(-6px) scale(.96);opacity:0;transition:transform var(--ux-med) var(--ux-spring),opacity var(--ux-fast) var(--ux-ease)}
 .theme-modal-bg.open>*,.ux-popup-bg.open>*{transform:none;opacity:1}
-
-/* Rubber band: the page stretches past its top/bottom edge and springs back */
-html{overscroll-behavior-y:none}
-.ux-band{will-change:transform}
 
 @media (prefers-reduced-motion: reduce){
   .ux-pulse,.ux-pulse-sm,.ux-icon-in,.ux-reveal,.ux-conceal{animation:none!important}
@@ -2150,12 +2148,14 @@ loadSnapshot();
 
 // ─── MOTION & INTERACTION LAYER ──────────────────────────────────────────────
 // Presentation only. It wraps the existing UI functions to add motion around
-// them; it never changes what they show or calculate. Effects finish within 0.4s.
+// them; it never changes what they show or calculate. Effects finish within 0.3s.
 (function uxMotion() {
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) return;
-  const WIPE = 320;          // ms for one mask wipe
-  const MAX_STAGGER = 80;    // ms; wipe + stagger stays within 0.4s
+  const OPEN = 220;           // ms to open a drill-down / reveal a tab
+  const CLOSE = 180;          // ms to close a drill-down
+  const EASE_OPEN = 'cubic-bezier(.22,1,.36,1)';
+  const EASE_CLOSE = 'cubic-bezier(.4,0,.2,1)';
 
   function replay(el, cls) {
     if (!el) return;
@@ -2168,59 +2168,62 @@ loadSnapshot();
       el.removeEventListener('animationend', done);
     });
   }
-  // Size the mask to the part of the element that's on screen, so the wipe is
-  // visible even when the element is much taller than the window.
-  function sizeMask(el) {
-    const r = el.getBoundingClientRect();
-    const visible = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
-    const h = Math.max(24, Math.min(r.height, visible + Math.max(0, -r.top)));
-    el.style.setProperty('--ux-h', Math.round(h) + 'px');
+  // One mask spans the whole group (e.g. all the detail rows under a facility),
+  // so the wipe moves as a single smooth edge instead of row by row. It is sized
+  // to the part on screen, so it looks the same on long and short tabs.
+  function groupMask(list) {
+    const rects = list.map(el => el.getBoundingClientRect());
+    const top = Math.min(...rects.map(r => r.top));
+    const bottom = Math.max(...rects.map(r => r.bottom));
+    const onScreen = Math.min(bottom, window.innerHeight) - top;
+    const h = Math.max(24, Math.min(bottom - top, onScreen));
+    list.forEach((el, i) => {
+      el.style.setProperty('--ux-h', Math.round(h) + 'px');
+      el.style.setProperty('--ux-y', Math.round(top - rects[i].top) + 'px');
+    });
   }
-  function stagger(n) { return n > 1 ? Math.min(25, MAX_STAGGER / (n - 1)) : 0; }
 
   // Wipe in, top to bottom. expand: also grow the height from 0 (drill-downs).
   function reveal(els, expand) {
-    const list = Array.from(els || []).filter(Boolean);
-    const step = stagger(list.length);
+    const list = Array.from(els || []).filter(el => el && el.offsetParent !== null);
+    if (!list.length) return;
+    const saved = list.map(el => el.style.cssText);                 // as originally drawn
+    groupMask(list);
     list.forEach((el, i) => {
-      const delay = Math.round(i * step);
-      sizeMask(el);
-      el.style.animationDelay = delay + 'ms';
       if (expand) {
         const cs = getComputedStyle(el);
         const full = { h: el.offsetHeight, pt: cs.paddingTop, pb: cs.paddingBottom };
         Object.assign(el.style, { overflow: 'hidden', height: '0px', paddingTop: '0px', paddingBottom: '0px', transition: 'none' });
         void el.offsetWidth;
         Object.assign(el.style, {
-          transition: `height ${WIPE}ms cubic-bezier(.3,.7,.2,1) ${delay}ms, padding ${WIPE}ms cubic-bezier(.3,.7,.2,1) ${delay}ms`,
+          transition: `height ${OPEN}ms ${EASE_OPEN}, padding ${OPEN}ms ${EASE_OPEN}`,
           height: full.h + 'px', paddingTop: full.pt, paddingBottom: full.pb
         });
       }
       replay(el, 'ux-reveal');
       setTimeout(() => {
-        el.style.animationDelay = '';
-        el.style.removeProperty('--ux-h');
-        if (expand) ['overflow', 'height', 'paddingTop', 'paddingBottom', 'transition'].forEach(p => el.style[p] = '');
-      }, WIPE + delay + 30);
+        if (expand) el.style.cssText = saved[i];                    // back to exactly how it was drawn
+        else { el.style.removeProperty('--ux-h'); el.style.removeProperty('--ux-y'); }
+      }, OPEN + 20);
     });
   }
   // Wipe out, bottom to top, while the height closes; then run `done`.
   function conceal(els, done) {
-    const list = Array.from(els || []).filter(Boolean);
+    const list = Array.from(els || []).filter(el => el && el.offsetParent !== null);
     if (!list.length) { done(); return; }
-    const step = stagger(list.length);
-    list.forEach((el, i) => {
-      const delay = Math.round((list.length - 1 - i) * step);   // bottom rows go first
-      sizeMask(el);
-      Object.assign(el.style, { overflow: 'hidden', height: el.offsetHeight + 'px', transition: 'none', animationDelay: delay + 'ms' });
-      void el.offsetWidth;
+    groupMask(list);
+    list.forEach(el => {
+      Object.assign(el.style, { overflow: 'hidden', height: el.offsetHeight + 'px', transition: 'none' });
+    });
+    void document.body.offsetWidth;
+    list.forEach(el => {
       Object.assign(el.style, {
-        transition: `height ${WIPE}ms cubic-bezier(.5,0,.75,0) ${delay}ms, padding ${WIPE}ms cubic-bezier(.5,0,.75,0) ${delay}ms`,
+        transition: `height ${CLOSE}ms ${EASE_CLOSE}, padding ${CLOSE}ms ${EASE_CLOSE}`,
         height: '0px', paddingTop: '0px', paddingBottom: '0px'
       });
       el.classList.add('ux-conceal');
     });
-    setTimeout(done, WIPE + Math.round((list.length - 1) * step));
+    setTimeout(done, CLOSE);
   }
 
   function wrap(name, after) {
@@ -2337,79 +2340,6 @@ loadSnapshot();
     }
   });
   wrap('switchUpcomingView', () => revealUpcoming());
-
-  // 4. Rubber band past the top/bottom edge (mouse wheel, trackpad, touch).
-  //    A small spring follows your scroll and springs back the moment you stop.
-  const band = document.querySelector('.main');
-  if (band) {
-    const MAX = 72;                                     // px of stretch at most
-    const K = 520, DAMP = 0.78;                         // spring stiffness, damping ratio
-    let pull = 0, pos = 0, vel = 0, target = 0, raf = 0, last = 0, releaseTimer = 0;
-    const rubber = x => Math.sign(x) * MAX * (1 - Math.exp(-Math.abs(x) / (MAX * 1.5)));
-    const atTop = () => window.scrollY <= 0;
-    const atBottom = () => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
-    const popupOpen = () => !!document.querySelector('.theme-modal-bg.open,.ux-popup-bg.open');
-    function innerCanScroll(t, dy) {
-      for (let n = t; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
-        const s = getComputedStyle(n).overflowY;
-        if ((s === 'auto' || s === 'scroll') && n.scrollHeight > n.clientHeight) {
-          if (dy < 0 && n.scrollTop > 0) return true;
-          if (dy > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) return true;
-        }
-      }
-      return false;
-    }
-    function tick(now) {
-      const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
-      last = now;
-      const acc = -K * (pos - target) - 2 * DAMP * Math.sqrt(K) * vel;
-      vel += acc * dt;
-      pos += vel * dt;
-      if (target === 0 && Math.abs(pos) < 0.15 && Math.abs(vel) < 4) {
-        pos = vel = 0; raf = 0;
-        band.style.transform = '';
-        band.classList.remove('ux-band');
-        return;
-      }
-      band.style.transform = 'translate3d(0,' + pos.toFixed(2) + 'px,0)';
-      raf = requestAnimationFrame(tick);
-    }
-    function setPull(p) {
-      pull = p;
-      target = -rubber(pull);
-      band.classList.add('ux-band');
-      if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
-    }
-    const release = () => setPull(0);
-    function push(dy, t) {
-      if (popupOpen()) return false;
-      if (pull !== 0) {                                 // already stretched: follow or relax
-        const next = pull + dy;
-        setPull(Math.sign(next) === Math.sign(pull) ? next : 0);
-        return true;
-      }
-      if (innerCanScroll(t, dy)) return false;
-      if ((dy < 0 && atTop()) || (dy > 0 && atBottom())) { setPull(dy); return true; }
-      return false;
-    }
-    window.addEventListener('wheel', e => {
-      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      if (push(dy * 0.7, e.target)) {
-        clearTimeout(releaseTimer);
-        releaseTimer = setTimeout(release, 70);
-      }
-    }, { passive: true });
-    let lastY = null;
-    window.addEventListener('touchstart', e => { lastY = e.touches[0].clientY; }, { passive: true });
-    window.addEventListener('touchmove', e => {
-      if (lastY === null) return;
-      const y = e.touches[0].clientY, dy = lastY - y;
-      lastY = y;
-      push(dy, e.target);
-    }, { passive: true });
-    window.addEventListener('touchend', () => { lastY = null; if (pull) release(); }, { passive: true });
-  }
 })();
 
 </script>

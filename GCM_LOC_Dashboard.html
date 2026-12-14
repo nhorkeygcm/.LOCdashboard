@@ -1990,7 +1990,7 @@ function loadSnapshot() {
 
 
   // Cleanup provisions by Treasury Hub portfolio id (written by ci_refresh.py; empty = use LOC_META values)
-  const prefs = {};
+  const prefs = {"523":{"req":0,"tgt":180},"936":{"req":0,"tgt":180},"960":{"req":0,"tgt":365},"1295":{"req":360,"tgt":90},"1846":{"req":360,"tgt":90},"1847":{"req":90,"tgt":90},"10980":{"req":0,"tgt":180},"11023":{"req":0,"tgt":90},"11042":{"req":180,"tgt":180},"11049":{"req":0,"tgt":90},"11072":{"req":120,"tgt":50},"11075":{"req":90,"tgt":90},"11152":{"req":0,"tgt":90},"11179":{"req":0,"tgt":365},"11197":{"req":180,"tgt":180},"11235":{"req":180,"tgt":90},"11252":{"req":0,"tgt":90},"11266":{"req":0,"tgt":90},"11290":{"req":365,"tgt":90},"11292":{"req":0,"tgt":180},"11311":{"req":0,"tgt":90},"11366":{"req":0,"tgt":180},"11422":{"req":270,"tgt":90},"11429":{"req":240,"tgt":240},"11431":{"req":360,"tgt":90},"11440":{"req":180,"tgt":90},"11445":{"req":365,"tgt":365},"11488":{"req":180,"tgt":180},"11532":{"req":0,"tgt":90},"11534":{"req":0,"tgt":90},"11573":{"req":0,"tgt":90},"11591":{"req":0,"tgt":365},"11610":{"req":180,"tgt":180},"11611":{"req":365,"tgt":365},"11637":{"req":365,"tgt":365},"15031":{"req":90,"tgt":90},"15102":{"req":240,"tgt":240},"15121":{"req":0,"tgt":120}};
 
   state.facilities = facilities;
   state.payments = payments;
@@ -2002,7 +2002,7 @@ function loadSnapshot() {
   const pill = document.getElementById('statusPill');
   pill.classList.add('stale');
   // Date of the data, plus the time of the last refresh (both written by ci_refresh.py)
-  document.getElementById('dataDateLabel').textContent = 'Data as of December 14, 2026 · Updated 7:50 PM CT';
+  document.getElementById('dataDateLabel').textContent = 'Data as of December 14, 2026 · Updated 8:07 PM CT';
 
   populateLenderFilter();
   updateMetrics();

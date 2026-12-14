@@ -710,7 +710,7 @@ tr.fac-row-active td:first-child{border-left:2px solid var(--accent)}
           <div class="cw-cell cw-num" onclick="setCleanupSort('pctreq')" data-ccol="pctreq">To Required <span class="col-sort-icon"></span></div>
           <div class="cw-cell cw-num" onclick="setCleanupSort('flagged')" data-ccol="flagged">Draws Flagged <span class="col-sort-icon"></span></div>
           <div class="cw-cell" onclick="setCleanupSort('urgency')" data-ccol="urgency">Status <span class="col-sort-icon"></span></div>
-          <div class="cw-cell">Notes</div>
+          <div class="cw-cell" onclick="setCleanupSort('notice')" data-ccol="notice">Next Notice <span class="col-sort-icon"></span></div>
         </div>
         <div id="cleanupTbody"></div>
       </div>
@@ -860,7 +860,7 @@ let cleanupSortDir = -1;
 
 function setCleanupSort(col) {
   if (cleanupSortCol === col) cleanupSortDir *= -1;
-  else { cleanupSortCol = col; cleanupSortDir = (col === 'name' || col === 'lender') ? 1 : -1; }
+  else { cleanupSortCol = col; cleanupSortDir = (col === 'name' || col === 'lender' || col === 'notice') ? 1 : -1; }
   renderCleanupWatch();
 }
 
@@ -966,6 +966,50 @@ function cleanupProvisions(meta) {
   const p = (meta.pref_portfolio_id != null && state.prefs) ? state.prefs[meta.pref_portfolio_id] : null;
   if (p) return { req: p.req > 0 ? String(p.req) : '', tgt: p.tgt > 0 ? String(p.tgt) : '' };
   return { req: meta.required_cleanup || '', tgt: meta.internal_target_cleanup || '' };
+}
+
+// Capital call notice dates for required paydowns. Notice terms come from Treasury Hub via
+// state.prefs (ns = stated notice, nm = minimum notice, bd = 1 for business days, cal = investor
+// calendar); holiday lists from state.bizHolidays. Both are written by ci_refresh.py.
+// Rule (Treasury, 12/14/26): investor cash must land 1 business day before the paydown is due,
+// and the notice goes out the notice period before that. "Due" is the day the draw turns
+// Breached on this page: open date + required days - 1 (Hazeltree counts the open date as day 1).
+function isoAddDays(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function isBizDay(iso, cal) {
+  const wd = new Date(iso + 'T00:00:00Z').getUTCDay();
+  if (wd === 0 || wd === 6) return false;
+  const hol = state.bizHolidays && state.bizHolidays[cal];
+  return !(hol && hol.includes(iso));
+}
+function bizDaysBefore(iso, n, cal) { let d = iso; while (n > 0) { d = isoAddDays(d, -1); if (isBizDay(d, cal)) n--; } return d; }
+function noticeTerms(meta) {
+  const p = (meta && meta.pref_portfolio_id != null && state.prefs) ? state.prefs[meta.pref_portfolio_id] : null;
+  if (!p || !p.ns) return null;
+  if (p.bd && !(state.bizHolidays && state.bizHolidays[p.cal])) return null;   // no calendar to count with
+  return p;
+}
+function paydownDates(openIso, reqDays, terms) {
+  if (!openIso || !reqDays) return null;
+  const due = isoAddDays(openIso, reqDays - 1);
+  if (!terms) return { due };
+  const back = (from, n) => terms.bd ? bizDaysBefore(from, n, terms.cal) : isoAddDays(from, -n);
+  const cash = back(due, 1);
+  return { due, cash, notice: back(cash, terms.ns), latest: back(cash, terms.nm), ns: terms.ns, nm: terms.nm, bd: terms.bd, cal: terms.cal };
+}
+// Status tag tint. color-mix works for both hex colours and var(--...) colours
+// (appending "22"/"55" to a var() is invalid CSS, which left some tags untinted).
+function statusTagStyle(c) {
+  return `background:color-mix(in srgb, ${c} 13%, transparent);color:${c};border:1px solid color-mix(in srgb, ${c} 33%, transparent);font-weight:600`;
+}
+function noticeColor(iso) {
+  const today = state.dataDate || new Date().toISOString().slice(0, 10);
+  if (iso < today) return 'var(--red)';
+  return iso <= isoAddDays(today, 7) ? 'var(--amber)' : 'var(--text-sec)';
+}
+function noticeTitle(x) {
+  const unit = x.bd ? (x.cal === 'USA' ? 'US' : x.cal) + ' business days' : 'calendar days';
+  return `Paydown due ${fmtDate(x.due)}. Investor cash needed by ${fmtDate(x.cash)}. ` +
+    `Send capital call notice by ${fmtDate(x.notice)} (${x.ns} ${unit}); latest possible ${fmtDate(x.latest)} (minimum ${x.nm}).`;
 }
 
 function adsInfoBar(meta) {
@@ -1760,6 +1804,7 @@ function buildCleanupFacilities() {
     const prov = cleanupProvisions(meta);
     const reqDays = parseCleanupDays(prov.req);
     const tgtDays = parseCleanupDays(prov.tgt);
+    const terms = reqDays ? noticeTerms(meta) : null;
     if (reqDays === null && tgtDays === null) {
       // No cleanup provision — still show, but all draws are "On Track" with N/A bars
     }
@@ -1787,16 +1832,21 @@ function buildCleanupFacilities() {
         security_code: d.security_code || '—',
         drawn: d.drawn, open_date: d.open_date, notes: d.notes || '',
         outstanding, pctReq, pctTgt, daysToReq, daysToTgt,
+        dates: paydownDates(d.open_date, reqDays, terms),
         status, statusLabel, statusColor,
         urgency: status === 'breached-required' ? 4000 - (daysToReq ?? 0) : status === 'critical' ? 3000 - (daysToReq ?? 0) : status === 'warning' ? 2000 - (daysToReq ?? 0) : status === 'breached-target' ? 1000 - (daysToTgt ?? 0) : 0 - (daysToReq ?? 999)
       };
     });
 
     const flaggedDraws = draws.filter(d => d.status !== 'ok');
+    // Earliest notice still relevant (its paydown isn't past due yet)
+    const today = state.dataDate || new Date().toISOString().slice(0, 10);
+    const open = draws.filter(d => d.dates && d.dates.notice && d.dates.due >= today);
+    const nextNotice = open.length ? open.reduce((a, b) => b.dates.notice < a.dates.notice ? b : a).dates : null;
     const worst = draws.reduce((a, b) => b.urgency > a.urgency ? b : a, draws[0]);
 
     facs.push({
-      account: f.account, name, lender, ccy, reqDays, tgtDays, draws,
+      account: f.account, name, lender, ccy, reqDays, tgtDays, draws, nextNotice,
       flaggedCount: flaggedDraws.length,
       totalDraws: draws.length,
       oldest: Math.max(...draws.map(d => d.outstanding)),
@@ -1850,6 +1900,10 @@ function renderCleanupWatch() {
       case 'pcttgt':  av = a.worstPctTgt; bv = b.worstPctTgt; return cleanupSortDir * (av - bv);
       case 'pctreq':  av = a.worstPctReq; bv = b.worstPctReq; return cleanupSortDir * (av - bv);
       case 'flagged': av = a.flaggedCount; bv = b.flaggedCount; return cleanupSortDir * (av - bv);
+      case 'notice':  // soonest first; facilities without a notice date always last
+        av = a.nextNotice ? a.nextNotice.notice : null; bv = b.nextNotice ? b.nextNotice.notice : null;
+        if (!av || !bv) return av ? -1 : bv ? 1 : 0;
+        return cleanupSortDir * av.localeCompare(bv);
       case 'urgency': default: av = a.urgency; bv = b.urgency; return cleanupSortDir * (av - bv);
     }
   });
@@ -1871,8 +1925,8 @@ function renderCleanupWatch() {
       <div class="cw-cell cw-num" style="color:${f.worstDaysToTgt!==null&&f.worstDaysToTgt<=0?'var(--red)':f.worstDaysToTgt!==null&&f.worstDaysToTgt<=30?'var(--amber)':'var(--text-muted)'}">${f.worstDaysToTgt!==null?(f.worstDaysToTgt<=0?Math.abs(f.worstDaysToTgt)+'d past':f.worstDaysToTgt+'d'):'—'}</div>
       <div class="cw-cell cw-num" style="font-weight:600;color:${f.worstDaysToReq!==null&&f.worstDaysToReq<=0?'var(--red)':f.worstDaysToReq!==null&&f.worstDaysToReq<=10?'#c0392b':f.worstDaysToReq!==null&&f.worstDaysToReq<=30?'var(--amber)':'var(--text-muted)'}">${f.worstDaysToReq!==null?(f.worstDaysToReq<=0?Math.abs(f.worstDaysToReq)+'d past':f.worstDaysToReq+'d'):'—'}</div>
       <div class="cw-cell cw-num">${f.flaggedCount} / ${f.totalDraws}</div>
-      <div class="cw-cell"><span class="tag${f.status==='critical'?' tag-critical':''}" style="background:${f.statusColor}22;color:${f.statusColor};border:1px solid ${f.statusColor}55;font-weight:600">${f.statusLabel}</span></div>
-      <div class="cw-cell"></div>
+      <div class="cw-cell"><span class="tag${f.status==='critical'?' tag-critical':''}" style="${statusTagStyle(f.statusColor)}">${f.statusLabel}</span></div>
+      <div class="cw-cell">${f.nextNotice ? `<span title="${noticeTitle(f.nextNotice)}" style="color:${noticeColor(f.nextNotice.notice)}">${fmtDate(f.nextNotice.notice)}</span>` : '<span style="color:var(--border-md)">—</span>'}</div>
     </div>`;
 
     let detailRows = '';
@@ -1888,10 +1942,10 @@ function renderCleanupWatch() {
         <div class="cw-cell cw-num">Drawn</div>
         <div class="cw-cell cw-num">Days Out</div>
         <div class="cw-cell cw-num">Open Date</div>
-        <div class="cw-cell cw-num"></div>
+        <div class="cw-cell cw-num">Required Due</div>
         <div class="cw-cell">Days to Internal</div>
         <div class="cw-cell">Days to Required</div>
-        <div class="cw-cell"></div>
+        <div class="cw-cell cw-num">Notice By</div>
         <div class="cw-cell">Status</div>
         <div class="cw-cell">Notes</div>
       </div>`;
@@ -1939,11 +1993,11 @@ function renderCleanupWatch() {
         <div class="cw-cell cw-num">${d.drawn ? fmtC(d.drawn, f.ccy) : '—'}</div>
         <div class="cw-cell cw-num" style="font-weight:600">${d.outstanding}d</div>
         <div class="cw-cell cw-num">${fmtDate(d.open_date)}</div>
-        <div class="cw-cell"></div>
+        <div class="cw-cell cw-num">${d.dates ? fmtDate(d.dates.due) : '—'}</div>
         <div class="cw-cell">${cleanupBar(d.outstanding, f.tgtDays, d.pctTgt !== null ? d.pctTgt : -1, d.daysToTgt)}</div>
         <div class="cw-cell">${cleanupBar(d.outstanding, f.reqDays, d.pctReq !== null ? d.pctReq : -1, d.daysToReq)}</div>
-        <div class="cw-cell"></div>
-        <div class="cw-cell"><span class="tag${d.status==='critical'?' tag-critical':''}" style="background:${d.statusColor}22;color:${d.statusColor};border:1px solid ${d.statusColor}55;font-weight:600">${d.statusLabel}</span></div>
+        <div class="cw-cell cw-num">${d.dates && d.dates.notice ? `<div title="${noticeTitle(d.dates)}" style="line-height:1.35"><div style="color:${noticeColor(d.dates.notice)}">${fmtDate(d.dates.notice)}</div><div style="font-size:9px;color:var(--text-muted)">latest ${fmtDate(d.dates.latest)}</div></div>` : '<span style="color:var(--border-md);font-size:10px">—</span>'}</div>
+        <div class="cw-cell"><span class="tag${d.status==='critical'?' tag-critical':''}" style="${statusTagStyle(d.statusColor)}">${d.statusLabel}</span></div>
         <div class="cw-cell">${d.notes ? `<span class="draw-note">${d.notes}</span>` : '<span style="color:var(--border-md);font-size:10px">—</span>'}</div>
       </div>`;
       }).join('');
@@ -2055,6 +2109,10 @@ function exportCleanup() {
         'Days to Internal': d.daysToTgt,
         'Required Cleanup': f.reqDays,
         'Days to Required': d.daysToReq,
+        'Required Due': d.dates ? d.dates.due : '',
+        'Investor Cash By': d.dates && d.dates.cash ? d.dates.cash : '',
+        'Notice By (stated)': d.dates && d.dates.notice ? d.dates.notice : '',
+        'Notice By (minimum)': d.dates && d.dates.latest ? d.dates.latest : '',
         Status: d.statusLabel,
         Notes: d.notes
       });
@@ -2076,11 +2134,14 @@ function loadSnapshot() {
 
   // Cleanup provisions by Treasury Hub portfolio id (written by ci_refresh.py; empty = use LOC_META values)
   const prefs = {"523":{"req":0,"tgt":180},"936":{"req":0,"tgt":180},"960":{"req":0,"tgt":365},"1295":{"req":360,"tgt":90},"1846":{"req":360,"tgt":90},"1847":{"req":90,"tgt":90},"10980":{"req":0,"tgt":180},"11023":{"req":0,"tgt":90},"11042":{"req":180,"tgt":180},"11049":{"req":0,"tgt":90},"11072":{"req":120,"tgt":50},"11075":{"req":90,"tgt":90},"11152":{"req":0,"tgt":90},"11179":{"req":0,"tgt":365},"11197":{"req":180,"tgt":180},"11235":{"req":180,"tgt":90},"11252":{"req":0,"tgt":90},"11266":{"req":0,"tgt":90},"11290":{"req":365,"tgt":90},"11292":{"req":0,"tgt":180},"11311":{"req":0,"tgt":90},"11366":{"req":0,"tgt":180},"11422":{"req":270,"tgt":90},"11429":{"req":240,"tgt":240},"11431":{"req":360,"tgt":90},"11440":{"req":180,"tgt":90},"11445":{"req":365,"tgt":365},"11488":{"req":180,"tgt":180},"11532":{"req":0,"tgt":90},"11534":{"req":0,"tgt":90},"11573":{"req":0,"tgt":90},"11591":{"req":0,"tgt":365},"11610":{"req":180,"tgt":180},"11611":{"req":365,"tgt":365},"11637":{"req":365,"tgt":365},"15031":{"req":90,"tgt":90},"15102":{"req":240,"tgt":240},"15121":{"req":0,"tgt":120}};
+  // Holiday calendars for business-day counts (written by ci_refresh.py; empty = no notice dates)
+  const bizHolidays = {};
 
   state.facilities = facilities;
   state.payments = payments;
   state.fees = fees;
   state.prefs = prefs;
+  state.bizHolidays = bizHolidays;
   state.dataDate = '2026-12-14';
 
   document.getElementById('statusText').textContent = 'Snapshot · Dec 14';
